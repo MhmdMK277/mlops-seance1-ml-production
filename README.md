@@ -78,6 +78,21 @@ docker run -d --name house-price-api --restart unless-stopped -p 8042:8000 house
 docker ps                                 # vérifier que le conteneur tourne
 ```
 
+### Tests réalisés sur une « fausse VM » locale
+
+L'IP de la VM du formateur n'étant pas disponible, les niveaux 0.5 et 2 ont été validés sur une
+VM simulée : un conteneur Ubuntu 24.04 avec serveur SSH (`ubuntu@localhost`, port 2222, accès par clé)
+et son propre Docker (Docker-in-Docker).
+
+| Niveau | Ce qui a été fait sur la fausse VM | Résultat |
+|---|---|---|
+| 0.5 | `scp` du code dans `~/jk`, venv + `pip install`, `uvicorn --host 0.0.0.0 --port 8041` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 2 | `git clone` du repo dans `/home/ubuntu/jk`, `docker build`, `docker run -p 8042:8000` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 3 (CD) | Script de déploiement du workflow exécuté par SSH (remplacement du conteneur + `docker image prune`) | service redémarré et fonctionnel |
+
+Pour passer sur la vraie VM : remplacer `-p 2222 ubuntu@localhost` par `ubuntu@<IP_VM>` et renseigner
+les secrets `VM_HOST`, `VM_USER`, `VM_PASSWORD`. Le code ne change pas.
+
 ### Niveau 3 — CI/CD (GitHub Actions)
 
 Fichier : `.github/workflows/ci-cd.yml`
