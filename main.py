@@ -1,46 +1,31 @@
 """Exercice 4 - Service web FastAPI qui sert le modèle de prédiction du prix des maisons.
 
 Lancement local :
-    uvicorn main:app --reload                     # http://127.0.0.1:8000/docs
+    uvicorn main:app --reload
 Lancement sur une machine distante (toutes les IP entrantes acceptées) :
-    uvicorn main:app --host 0.0.0.0 --port 8042
+    uvicorn main:app --host 0.0.0.0 --port 8041
 """
-from pathlib import Path
-
 import joblib
 from fastapi import FastAPI
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
-MODEL_PATH = Path(__file__).parent / "regression.joblib"
+app = FastAPI()
 
-app = FastAPI(title="API de prédiction du prix des maisons")
-
-# Le modèle est chargé une seule fois, au démarrage du serveur
-model = joblib.load(MODEL_PATH)
+# Chargement du modèle généré par train_model.py
+model = joblib.load("regression.joblib")
 
 
 class House(BaseModel):
-    """Payload attendu par POST /predict : les features du modèle."""
+    """Payload de la requête POST : les features du modèle."""
 
-    size: float = Field(..., gt=0, description="Taille en m²", examples=[120.0])
-    nb_rooms: int = Field(..., ge=0, description="Nombre de chambres", examples=[3])
-    garden: int = Field(..., ge=0, le=1, description="Jardin : 0 = non, 1 = oui", examples=[1])
-
-
-@app.get("/")
-def root():
-    return {"status": "ok", "message": "Utilisez POST /predict (voir /docs)"}
+    size: float
+    nb_rooms: int
+    garden: int
 
 
-# Niveau 0 - étape 1 (préambule) : endpoint GET qui renvoie une prédiction fixe
-@app.get("/predict")
-def predict_get():
-    return {"y_pred": 2}
-
-
-# Niveau 0 - étapes 3 et 4 : endpoint POST qui utilise le vrai modèle
+# Niveau 0 : l'endpoint GET /predict ({"y_pred": 2}) a été transformé en POST (étape 3),
+# puis branché sur le modèle de prédiction des prix des maisons (étape 4)
 @app.post("/predict")
 def predict(house: House):
-    features = [[house.size, house.nb_rooms, house.garden]]
-    y_pred = float(model.predict(features)[0])
-    return {"y_pred": y_pred}
+    y_pred = model.predict([[house.size, house.nb_rooms, house.garden]])[0]
+    return {"y_pred": float(y_pred)}
