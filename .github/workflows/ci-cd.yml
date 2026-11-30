@@ -53,14 +53,19 @@ jobs:
         env:
           IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/house-price-api:latest
           APP_PORT: ${{ secrets.VM_PORT_APP || '8042' }}
+          # VM partagée par toute la classe : conteneur et dossier préfixés par mes initiales
+          CONTAINER: mk-house-price-api
+          WORKDIR: /home/ubuntu/mk
         with:
           host: ${{ secrets.VM_HOST }}
           username: ${{ secrets.VM_USER }}
           password: ${{ secrets.VM_PASSWORD }}
           # key: ${{ secrets.VM_SSH_KEY }}   # alternative recommandée à password
-          envs: IMAGE,APP_PORT
+          envs: IMAGE,APP_PORT,CONTAINER,WORKDIR
           script: |
+            mkdir -p "$WORKDIR"
             docker pull "$IMAGE"
-            docker rm -f house-price-api || true
-            docker run -d --name house-price-api --restart unless-stopped -p "$APP_PORT":8000 "$IMAGE"
-            docker image prune -f
+            # on ne supprime QUE son propre conteneur (pas ceux des autres étudiants)
+            docker rm -f "$CONTAINER" || true
+            docker run -d --name "$CONTAINER" --restart unless-stopped -p "$APP_PORT":8000 "$IMAGE"
+            docker ps --filter "name=$CONTAINER"

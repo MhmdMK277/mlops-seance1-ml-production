@@ -45,12 +45,15 @@ Les entrées sont validées par Pydantic (ex. `garden: 5` → erreur 422).
 
 ### Niveau 0.5 — machine distante (sans Docker)
 
+VM de la classe : `ubuntu@20.86.80.79` (Azure, partagée par tous les étudiants → tout est préfixé `mk`,
+et choisir un port libre si 8042 est déjà pris : `docker ps` / `ss -ltn`).
+
 ```bash
 ssh ubuntu@<IP_VM>                       # mot de passe fourni par le formateur
-mkdir -p ~/jk && exit                    # dossier à mes initiales
-scp -r main.py train_model.py houses.csv requirements.txt ubuntu@<IP_VM>:~/jk/
+mkdir -p ~/mk && exit                    # dossier à mes initiales (Mohamad Khobaiz)
+scp -r main.py train_model.py houses.csv requirements.txt ubuntu@<IP_VM>:~/mk/
 ssh ubuntu@<IP_VM>
-cd ~/jk && pip install -r requirements.txt && python3 train_model.py
+cd ~/mk && pip install -r requirements.txt && python3 train_model.py
 uvicorn main:app --host 0.0.0.0 --port 8042   # 0.0.0.0 = toutes les IP entrantes acceptées
 ```
 
@@ -71,10 +74,10 @@ est compatible avec la version de scikit-learn de l'image.
 
 ```bash
 ssh ubuntu@<IP_VM>
-mkdir -p /home/ubuntu/jk && cd /home/ubuntu/jk
+mkdir -p /home/ubuntu/mk && cd /home/ubuntu/mk
 git clone <URL_DU_REPO> .                 # ou scp
 docker build -t house-price-api .
-docker run -d --name house-price-api --restart unless-stopped -p 8042:8000 house-price-api
+docker run -d --name mk-house-price-api --restart unless-stopped -p 8042:8000 house-price-api
 docker ps                                 # vérifier que le conteneur tourne
 ```
 
@@ -86,8 +89,8 @@ et son propre Docker (Docker-in-Docker).
 
 | Niveau | Ce qui a été fait sur la fausse VM | Résultat |
 |---|---|---|
-| 0.5 | `scp` du code dans `~/jk`, venv + `pip install`, `uvicorn --host 0.0.0.0 --port 8041` | `POST /predict` → `{"y_pred": 289962.49}` |
-| 2 | `git clone` du repo dans `/home/ubuntu/jk`, `docker build`, `docker run -p 8042:8000` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 0.5 | `scp` du code dans `~/mk`, venv + `pip install`, `uvicorn --host 0.0.0.0 --port 8041` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 2 | `git clone` du repo dans `/home/ubuntu/mk`, `docker build`, `docker run -p 8042:8000` | `POST /predict` → `{"y_pred": 289962.49}` |
 | 3 (CD) | Script de déploiement du workflow exécuté par SSH (remplacement du conteneur + `docker image prune`) | service redémarré et fonctionnel |
 
 Pour passer sur la vraie VM : remplacer `-p 2222 ubuntu@localhost` par `ubuntu@<IP_VM>` et renseigner
