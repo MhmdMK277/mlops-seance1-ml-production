@@ -81,7 +81,19 @@ docker run -d --name mk-house-price-api --restart unless-stopped -p 8042:8000 ho
 docker ps                                 # vérifier que le conteneur tourne
 ```
 
-### Tests réalisés sur une « fausse VM » locale
+### Résultats sur la VM de la classe (`ubuntu@20.19.81.140`)
+
+| Niveau | Ce qui tourne sur la VM | Résultat |
+|---|---|---|
+| 0.5 | `~/mk` : venv + `uvicorn main:app --host 0.0.0.0 --port 8041` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 2 | `~/mk/web-service` (git clone) → `docker build` + `docker run -p 8042:8000` | `POST /predict` → `{"y_pred": 289962.49}` |
+| 3 | GitHub Actions : build + push `mhmk277/house-price-api` sur Docker Hub, puis SSH → `docker pull` → conteneur `mk-house-price-api` | pipeline vert, conteneur à jour, `POST /predict` OK |
+
+Les ports 8041/8042 ne sont pas ouverts dans le pare-feu Azure de la VM : les tests depuis un
+autre poste passent par un tunnel SSH, par exemple
+`ssh -N -L 18042:localhost:8042 ubuntu@20.19.81.140` puis `python client.py http://127.0.0.1:18042`.
+
+### Tests préalables sur une « fausse VM » locale
 
 L'IP de la VM du formateur n'étant pas disponible, les niveaux 0.5 et 2 ont été validés sur une
 VM simulée : un conteneur Ubuntu 24.04 avec serveur SSH (`ubuntu@localhost`, port 2222, accès par clé)
