@@ -1,0 +1,66 @@
+# Niveau 3 - Pipeline CI/CD
+# CI : à chaque push sur main -> build de l'image Docker + push sur Docker Hub (public)
+# CD : connexion SSH à la VM de production -> pull de la nouvelle image -> redémarrage du conteneur
+#
+# AUCUN SECRET DANS CE FICHIER : tout passe par Settings > Secrets and variables > Actions
+#   DOCKERHUB_USERNAME  : identifiant Docker Hub
+#   DOCKERHUB_TOKEN     : access token Docker Hub (Account settings > Personal access tokens)
+#   VM_HOST             : IP ou nom DNS de la VM
+#   VM_USER             : utilisateur SSH (ex. ubuntu)
+#   VM_PASSWORD         : mot de passe SSH de la VM (ou utiliser VM_SSH_KEY, voir plus bas)
+#   VM_PORT_APP         : (optionnel) port exposé sur la VM, ex. 8042
+
+name: CI-CD model web service
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  IMAGE_NAME: house-price-api
+
+jobs:
+  ci:
+    name: Build & push de l'image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout du code
+        uses: actions/checkout@v4
+
+      - name: Connexion à Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build & push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+
+  cd:
+    name: Déploiement sur la VM de production
+    needs: ci
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH sur la VM, pull de l'image et redémarrage du conteneur
+        uses: appleboy/ssh-action@v1.2.0
+        env:
+          IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/house-price-api:latest
+          APP_PORT: ${{ secrets.VM_PORT_APP || '8042' }}
+        with:
+          host: ${{ secrets.VM_HOST }}
+          username: ${{ secrets.VM_USER }}
+          password: ${{ secrets.VM_PASSWORD }}
+          # key: ${{ secrets.VM_SSH_KEY }}   # alternative recommandée à password
+          envs: IMAGE,APP_PORT
+          script: |
+            docker pull "$IMAGE"
+            docker rm -f house-price-api || true
+            docker run -d --name house-price-api --restart unless-stopped -p "$APP_PORT":8000 "$IMAGE"
+            docker image prune -f
